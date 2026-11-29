@@ -51,7 +51,35 @@ setInterval(
   5 * 60 * 1000,
 )
 
-// ── Platform JWT verification (inline — no external deps) ────────────────────
+// ── Accord settings ────────────────────────────────────────────────────────────
+
+type Env = Record<string, string | undefined>
+
+/**
+ * Every Accord setting, by its name and the name it had before Accord replaced
+ * Platform (2026-10-28). The old name is read for one release so a deployment
+ * whose environment still carries it keeps working, and is then removed.
+ */
+const LEGACY_NAMES = {
+  ACCORD_ISSUER: 'PLATFORM_ISSUER',
+  ACCORD_APP: 'PLATFORM_APP_ID',
+  ACCORD_WEBHOOK_SECRET: 'PLATFORM_WEBHOOK_SECRET',
+} as const
+
+export type AccordSetting = keyof typeof LEGACY_NAMES
+
+/** One Accord setting, trimmed, or undefined when unset or empty. The new name wins. */
+export function accordSetting(name: AccordSetting, env: Env = process.env): string | undefined {
+  const value = env[name]?.trim() || env[LEGACY_NAMES[name]]?.trim()
+  return value || undefined
+}
+
+/** The marketplace's app slug in Accord, which every token must name. */
+export function accordApp(env: Env = process.env): string {
+  return accordSetting('ACCORD_APP', env) ?? 'marketplace'
+}
+
+// ── Accord JWT verification (inline, no external deps) ────────────────────────
 
 function _b64urlDecode(s: string): ArrayBuffer {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/')
@@ -77,7 +105,7 @@ async function _fetchJwks(issuer: string): Promise<{ keys: Array<JsonWebKey & { 
   }
 }
 
-async function _verifyPlatformJwt(
+async function _verifyAccordJwt(
   token: string,
   issuer: string,
 ): Promise<{
@@ -140,18 +168,18 @@ async function _verifyPlatformJwt(
 }
 
 /**
- * Verify a Nubisco Platform JWT and return an AuthPayload compatible with the
+ * Verify an Accord JWT and return an AuthPayload compatible with the
  * existing local auth format.
  * - sub: Accord's account id, which owns everything the person posts (never exposed)
  * - emailHash: SHA-256 of the email, for claiming rows written before sub was stored (never exposed)
  * - display: the account's name, or the username portion of the email
  */
-export async function verifyPlatformToken(token: string): Promise<AuthPayload | null> {
-  const issuer = process.env.PLATFORM_ISSUER
+export async function verifyAccordToken(token: string): Promise<AuthPayload | null> {
+  const issuer = accordSetting('ACCORD_ISSUER')
   if (!issuer) return null
 
-  const expectedApp = (process.env.PLATFORM_APP_ID ?? 'marketplace').trim()
-  const claims = await _verifyPlatformJwt(token, issuer)
+  const expectedApp = accordApp()
+  const claims = await _verifyAccordJwt(token, issuer)
   if (!claims) return null
 
   if (claims.app !== expectedApp) return null

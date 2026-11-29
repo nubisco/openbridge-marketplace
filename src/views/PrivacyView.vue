@@ -32,9 +32,9 @@
           Analytics requests are not sent when the browser exposes a Do Not Track value of <code>1</code>.
         </li>
         <li>
-          <strong>Reviews and Q&amp;A:</strong> when you submit a review, question, answer, or reply through Nubisco
-          Platform sign-in, your account subject identifier or email-derived identifier is stored in hashed or opaque
-          form. Only the display name associated with your contribution is shown publicly.
+          <strong>Reviews and Q&amp;A:</strong> when you submit a review, question, answer, or reply with your Nubisco
+          account, your account subject identifier or email-derived identifier is stored in hashed or opaque form. Only
+          the display name associated with your contribution is shown publicly.
         </li>
       </ul>
     </section>
@@ -91,8 +91,9 @@
       <p>
         Plugin data is sourced from the
         <a href="https://www.npmjs.com" target="_blank" rel="noopener">npm registry</a>,
-        <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>, and Nubisco Platform for authenticated
-        participation. Their own privacy policies apply when you visit or authenticate with those services.
+        <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>, and the Nubisco account service for
+        authenticated participation. Their own privacy policies apply when you visit or authenticate with those
+        services.
       </p>
     </section>
 

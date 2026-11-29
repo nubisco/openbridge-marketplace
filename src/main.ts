@@ -1,6 +1,6 @@
-// Must stay first: strips the platform SSO token from the URL before the
+// Must stay first: strips Accord's sign-in token from the URL before the
 // router snapshots the location and before the analytics tracker is loaded.
-import './auth/platformCallback'
+import './auth/accordCallback'
 import { createApp } from 'vue'
 // Installs directives, the command palette and app-level config. Since
 // @nubisco/ui 4.0.0 it no longer registers components; the nubiscoUI() Vite

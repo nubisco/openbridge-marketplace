@@ -1,12 +1,12 @@
-// Consumes the platform SSO access token out of the /auth/callback URL and
+// Consumes Accord's sign-in access token out of the /auth/callback URL and
 // removes it from the address bar before anything else can observe it.
 //
-// Nubisco Platform hands the token back as a query parameter
+// Accord hands the token back as a query parameter
 // (/auth/callback?token=<RS256 JWT>&state=<uuid>). A live credential in the
 // query string leaks into browser history, the Referer header of every request
 // the page makes afterwards, server access logs, and any analytics payload
 // built from location.href. We cannot change the delivery from here (the
-// platform owns the redirect), so we consume the token synchronously at module
+// Accord owns the redirect), so we consume the token synchronously at module
 // load and rewrite the entry with history.replaceState, which overwrites the
 // current history entry rather than adding one.
 //
@@ -16,7 +16,7 @@
 // snapshots the initial location.
 
 /**
- * Query parameters that may carry a credential. `token` is what the platform
+ * Query parameters that may carry a credential. `token` is what Accord
  * sends today, the rest are listed so a future flow cannot quietly reintroduce
  * the leak.
  */
@@ -30,9 +30,9 @@ const CREDENTIAL_PARAMS = ['token', 'access_token', 'id_token', 'refresh_token',
 export function stripCredentialParams(href: string): { token: string; url: string } {
   const parsed = new URL(href)
 
-  // The platform can now deliver the token in the fragment instead, opt-in per
-  // app via platform_apps.token_delivery. A fragment is never sent to a server,
-  // so it closes what this module cannot reach on its own: the platform's 302
+  // Accord can now deliver the token in the fragment instead, opt-in per app
+  // (the app's token delivery setting in Accord). A fragment is never sent to a server,
+  // so it closes what this module cannot reach on its own: Accord's 302
   // Location header, the follow-up request line, and every proxy and access log
   // between them.
   //
@@ -62,7 +62,7 @@ let capturedToken = ''
  * A no-op when there is no token, so ordinary page loads keep their URL byte
  * for byte.
  */
-export function capturePlatformCallbackToken(): void {
+export function captureAccordCallbackToken(): void {
   if (typeof window === 'undefined') return
 
   const { token, url } = stripCredentialParams(window.location.href)
@@ -76,10 +76,10 @@ export function capturePlatformCallbackToken(): void {
  * Returns the captured token and forgets it, so it lives in exactly one place
  * at a time. Returns '' when there was no token to capture.
  */
-export function takePlatformCallbackToken(): string {
+export function takeAccordCallbackToken(): string {
   const token = capturedToken
   capturedToken = ''
   return token
 }
 
-capturePlatformCallbackToken()
+captureAccordCallbackToken()

@@ -168,16 +168,16 @@
         <NbButton v-if="authed && !showQuestionForm" variant="primary" size="sm" @click="showQuestionForm = true">
           Ask a question
         </NbButton>
-        <NbButton v-else-if="!authed" variant="ghost" size="sm" @click="startPlatformLogin('question')">
+        <NbButton v-else-if="!authed" variant="ghost" size="sm" @click="startSignIn('question')">
           Sign in to ask
         </NbButton>
       </div>
 
       <NbMessage v-if="!authed" variant="helper" class="auth-inline-message">
-        Reviews and Q&amp;A use your Nubisco Platform identity. Sign in to participate.
+        Reviews and Q&amp;A use your Nubisco account. Sign in to participate.
       </NbMessage>
-      <NbMessage v-if="platformAuthError" variant="error" class="auth-inline-message">
-        {{ platformAuthError }}
+      <NbMessage v-if="signInError" variant="error" class="auth-inline-message">
+        {{ signInError }}
       </NbMessage>
 
       <!-- GitHub redirect hint -->
@@ -273,17 +273,15 @@
           <NbButton v-if="authed" variant="primary" size="sm" @click="showReviewForm = !showReviewForm">
             {{ showReviewForm ? 'Cancel' : 'Write a review' }}
           </NbButton>
-          <NbButton v-else variant="ghost" size="sm" @click="startPlatformLogin('review')">
-            Sign in to review
-          </NbButton>
+          <NbButton v-else variant="ghost" size="sm" @click="startSignIn('review')"> Sign in to review </NbButton>
         </div>
       </div>
 
       <NbMessage v-if="!authed" variant="helper" class="auth-inline-message">
-        Sign in with Nubisco Platform to post marketplace reviews.
+        Sign in with your Nubisco account to post marketplace reviews.
       </NbMessage>
-      <NbMessage v-if="platformAuthError" variant="error" class="auth-inline-message">
-        {{ platformAuthError }}
+      <NbMessage v-if="signInError" variant="error" class="auth-inline-message">
+        {{ signInError }}
       </NbMessage>
 
       <!-- Vote summary -->
@@ -399,6 +397,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import type { Plugin, Review, ReviewReply, Question, QuestionAnswer } from '../../shared/types'
 import { trackEvent } from '@/composables/useAnalytics'
+import { writeSignInState } from '@/auth/signInState'
 
 const route = useRoute()
 const router = useRouter()
@@ -413,7 +412,7 @@ const activeTab = ref<'overview' | 'versions' | 'qa' | 'reviews'>('overview')
 // Auth state — token stored in sessionStorage (cleared on tab close, not persisted)
 const token = ref<string | null>(sessionStorage.getItem('marketplace_token'))
 const authed = computed(() => !!token.value)
-const platformAuthError = ref('')
+const signInError = ref('')
 
 // Review state
 const showReviewForm = ref(false)
@@ -562,11 +561,11 @@ async function load() {
   }
 }
 
-async function startPlatformLogin(action?: 'review' | 'question') {
-  platformAuthError.value = ''
+async function startSignIn(action?: 'review' | 'question') {
+  signInError.value = ''
 
   try {
-    const res = await fetch('/api/auth/platform/config')
+    const res = await fetch('/api/auth/accord/config')
     const config = (await res.json()) as { enabled: boolean; issuer: string | null; appId: string }
 
     if (!config.enabled || !config.issuer) {
@@ -579,18 +578,18 @@ async function startPlatformLogin(action?: 'review' | 'question') {
       ? `${route.fullPath}${route.fullPath.includes('?') ? '&' : '?'}postAuthAction=${action}`
       : route.fullPath
 
-    sessionStorage.setItem('marketplace_platform_state', JSON.stringify({ nonce, returnTo }))
+    writeSignInState({ nonce, returnTo })
 
     const ssoUrl = new URL('/api/auth/sso', config.issuer)
     ssoUrl.searchParams.set('app_id', config.appId)
     ssoUrl.searchParams.set('redirect_uri', callbackUrl.toString())
     ssoUrl.searchParams.set('state', nonce)
-    // Force the platform to prompt for credentials so we never inherit
-    // a stale platform session belonging to a different identity.
+    // Force Accord to prompt for credentials so we never inherit a stale
+    // Accord session belonging to a different identity.
     ssoUrl.searchParams.set('prompt', 'login')
     window.location.assign(ssoUrl.toString())
   } catch (error: unknown) {
-    platformAuthError.value = error instanceof Error ? error.message : String(error)
+    signInError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -601,7 +600,7 @@ function authHeaders(): HeadersInit {
 async function handleUnauthorized(message: string, action?: 'review' | 'question') {
   token.value = null
   sessionStorage.removeItem('marketplace_token')
-  await startPlatformLogin(action)
+  await startSignIn(action)
   throw new Error(message)
 }
 

@@ -26,15 +26,18 @@ services:
       - '3050:3000'
     environment:
       DATABASE_URL: postgres://marketplace:${POSTGRES_PASSWORD}@db:5432/marketplace
-      # Required: Nubisco Platform issuer used for marketplace SSO
-      PLATFORM_ISSUER: ${PLATFORM_ISSUER}
-      # Optional: platform app slug for marketplace access tokens
-      PLATFORM_APP_ID: ${PLATFORM_APP_ID:-marketplace}
+      # Accord's settings. Each falls back to its old PLATFORM_ name for one release, so an
+      # .env that still carries PLATFORM_ISSUER, PLATFORM_APP_ID or PLATFORM_WEBHOOK_SECRET
+      # keeps working.
+      # Required: the exact issuer of the marketplace's Accord tokens.
+      ACCORD_ISSUER: ${ACCORD_ISSUER:-${PLATFORM_ISSUER:-}}
+      # The app's slug in Accord, which every token must name.
+      ACCORD_APP: ${ACCORD_APP:-${PLATFORM_APP_ID:-marketplace}}
       # Signs Accord's webhook deliveries. Register
-      # https://marketplace.openbridge.nubisco.io/api/platform/webhook with this secret on the
-      # openbridge-marketplace app in Accord. A person removed or deactivated there can then
-      # no longer post. Unset, the route answers 404.
-      PLATFORM_WEBHOOK_SECRET: ${PLATFORM_WEBHOOK_SECRET:-}
+      # https://marketplace.openbridge.nubisco.io/api/accord/webhook with this secret on the
+      # openbridge-marketplace app in Accord (the old /api/platform/webhook still answers). A
+      # person removed or deactivated there can then no longer post. Unset, the route answers 404.
+      ACCORD_WEBHOOK_SECRET: ${ACCORD_WEBHOOK_SECRET:-${PLATFORM_WEBHOOK_SECRET:-}}
       # Optional: override admin secret for /api/admin/sync
       ADMIN_SECRET: ${ADMIN_SECRET}
       CRAWLER_SCHEDULE: ${CRAWLER_SCHEDULE:-0 */6 * * *}
