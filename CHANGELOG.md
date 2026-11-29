@@ -1,3 +1,10 @@
+## [1.15.4](https://github.com/nubisco/openbridge-marketplace/compare/v1.15.3...v1.15.4) (2026-11-29)
+
+
+### Bug Fixes
+
+* **auth:** a malformed bearer token is a 401, not a 500 ([#22](https://github.com/nubisco/openbridge-marketplace/issues/22)) ([fc7afcd](https://github.com/nubisco/openbridge-marketplace/commit/fc7afcde609f35feced809392e9cca3259ff1add))
+
 ## [1.15.3](https://github.com/nubisco/openbridge-marketplace/compare/v1.15.2...v1.15.3) (2026-11-29)
 
 
