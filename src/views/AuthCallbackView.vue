@@ -16,7 +16,6 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { takeAccordCallbackToken } from '@/auth/accordCallback'
-import { clearSignInState, readSignInState } from '@/auth/signInState'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,74 +23,76 @@ const router = useRouter()
 const loading = ref(true)
 const showRetry = ref(false)
 const message = ref('')
+// Where the sign-in meant to land, when the server still knows it.
+const returnTo = ref('')
 
-async function retryLogin() {
-  const stored = readSignInState()
-  if (!stored) {
-    goHome()
-    return
-  }
-
-  const res = await fetch('/api/auth/accord/config')
-  const config = (await res.json()) as { enabled: boolean; issuer: string | null; appId: string }
-  if (!config.enabled || !config.issuer) {
-    message.value = 'Marketplace SSO is not configured.'
-    showRetry.value = false
-    return
-  }
-
-  const callbackUrl = new URL('/auth/callback', window.location.origin)
-  const ssoUrl = new URL('/api/auth/sso', config.issuer)
-  ssoUrl.searchParams.set('app_id', config.appId)
-  ssoUrl.searchParams.set('redirect_uri', callbackUrl.toString())
-  ssoUrl.searchParams.set('state', stored.nonce)
-  // Force Accord to prompt for credentials so we never inherit a stale
-  // Accord session belonging to a different identity.
-  ssoUrl.searchParams.set('prompt', 'login')
-  window.location.assign(ssoUrl.toString())
+function retryLogin() {
+  const start = new URL('/api/auth/accord/start', window.location.origin)
+  start.searchParams.set('prompt', 'select_account')
+  if (returnTo.value) start.searchParams.set('returnTo', returnTo.value)
+  window.location.assign(start.pathname + start.search)
 }
 
 function goHome() {
   router.replace('/')
 }
 
+function query(name: string): string {
+  const value = route.query[name]
+  return typeof value === 'string' ? value : ''
+}
+
 onMounted(async () => {
-  const stored = readSignInState()
   // The token never reaches route.query: it is taken off the URL at module load
   // (see @/auth/accordCallback) so it cannot leak into history, the Referer
   // header, access logs or analytics.
   const token = takeAccordCallbackToken()
-  const state = typeof route.query.state === 'string' ? route.query.state : ''
-  const error = typeof route.query.error === 'string' ? route.query.error : ''
 
-  if (!stored || !state || stored.nonce !== state) {
-    loading.value = false
+  // The server checks the state against its sign-in cookie, verifies the token
+  // with Accord's library and lets the person in (server/signIn.ts).
+  let status = 0
+  let body: { ok?: boolean; returnTo?: string | null; redirect?: string; error?: string }
+  try {
+    const res = await fetch('/api/auth/accord/callback', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        state: query('state'),
+        error: query('error'),
+        error_description: query('error_description'),
+      }),
+    })
+    status = res.status
+    body = await res.json().catch(() => ({}))
+  } catch {
+    body = { error: 'network' }
+  }
+
+  // Accord's own page for a refusal it made, or a fresh start.
+  if (body.redirect) {
+    window.location.assign(body.redirect)
+    return
+  }
+
+  if (status === 200 && body.ok && token) {
+    sessionStorage.setItem('marketplace_token', token)
+    await router.replace(body.returnTo || '/')
+    return
+  }
+
+  loading.value = false
+  returnTo.value = body.returnTo || ''
+  if (body.error === 'account_disabled') {
+    message.value = 'This account can no longer post on the marketplace.'
+  } else if (body.error === 'state_mismatch') {
     message.value = 'The marketplace sign-in request is no longer valid. Start again from the plugin page.'
-    clearSignInState()
-    return
-  }
-
-  if (error) {
-    loading.value = false
+  } else {
     showRetry.value = true
-    message.value =
-      error === 'domain_not_allowed'
-        ? 'Your account is not eligible for automatic marketplace access.'
-        : 'Your account does not currently have access to this marketplace app.'
-    return
+    message.value = 'Sign-in did not complete. Try again, or go back to the marketplace.'
   }
-
-  if (!token) {
-    loading.value = false
-    message.value = 'Sign-in did not return a marketplace access token.'
-    clearSignInState()
-    return
-  }
-
-  sessionStorage.setItem('marketplace_token', token)
-  const destination = stored.returnTo || '/'
-  clearSignInState()
-  await router.replace(destination)
 })
 </script>
 

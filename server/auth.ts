@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import { createAccordClient, type AccordClaims, type AccordClient } from '@nubisco/accord-client'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -79,122 +80,50 @@ export function accordApp(env: Env = process.env): string {
   return accordSetting('ACCORD_APP', env) ?? 'marketplace'
 }
 
-// ── Accord JWT verification (inline, no external deps) ────────────────────────
-
-function _b64urlDecode(s: string): ArrayBuffer {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/')
-  const pad = (4 - (b64.length % 4)) % 4
-  return Uint8Array.from(atob(b64 + '='.repeat(pad)), (c) => c.charCodeAt(0)).buffer as ArrayBuffer
-}
+// ── Accord's sign-in library ──────────────────────────────────────────────────
+// Every token check goes through @nubisco/accord-client (workspace AGENTS.md, "How to
+// adopt the shared sign-in library"): RS256 against Accord's key ring, the exact issuer,
+// expiry, issued to this app, and a person's sign-in token rather than a machine's.
 
 /**
- * A JWT segment as JSON, or null when it is not base64url or not JSON. A token
- * someone made up must be a refusal (401), never an exception (500).
+ * Where Accord sends the browser back after a sign-in. It must be one of the app's
+ * registered redirect URIs in Accord, so it is configuration, and the default is the
+ * production registration.
  */
-function _decodeJson(segment: string): unknown {
-  try {
-    const value: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(_b64urlDecode(segment))))
-    return value && typeof value === 'object' ? value : null
-  } catch {
-    return null
-  }
+const DEFAULT_REDIRECT_URI = 'https://marketplace.openbridge.nubisco.io/auth/callback'
+
+export function accordRedirectUri(env: Env = process.env): string {
+  return env.ACCORD_REDIRECT_URI?.trim() || DEFAULT_REDIRECT_URI
 }
 
-let _jwksCache: { keys: Array<JsonWebKey & { kid: string }> } | null = null
-let _jwksCacheAt = 0
-const _JWKS_TTL_MS = 5 * 60 * 1000
+let _client: { key: string; client: AccordClient } | null = null
 
-async function _fetchJwks(issuer: string): Promise<{ keys: Array<JsonWebKey & { kid: string }> } | null> {
-  const now = Date.now()
-  if (_jwksCache && now - _jwksCacheAt < _JWKS_TTL_MS) return _jwksCache
-  try {
-    const res = await fetch(`${issuer}/.well-known/jwks.json`)
-    if (!res.ok) return null
-    _jwksCache = (await res.json()) as { keys: Array<JsonWebKey & { kid: string }> }
-    _jwksCacheAt = now
-    return _jwksCache
-  } catch {
-    return null
+/**
+ * The marketplace's Accord client, or null when no issuer is configured (sign-in off).
+ * One per configuration, so its cached key ring is shared by every request.
+ */
+export function accordClient(env: Env = process.env): AccordClient | null {
+  const issuer = accordSetting('ACCORD_ISSUER', env)
+  if (!issuer) return null
+  // Where the browser signs in. The same host as the issuer unless configured.
+  const authOrigin = env.ACCORD_AUTH_ORIGIN?.trim() || issuer
+  const app = accordApp(env)
+  const redirectUri = accordRedirectUri(env)
+  const key = [issuer, authOrigin, app, redirectUri].join('\n')
+  if (_client?.key !== key) {
+    _client = { key, client: createAccordClient({ issuer, authOrigin, app, redirectUri }) }
   }
-}
-
-async function _verifyAccordJwt(
-  token: string,
-  issuer: string,
-): Promise<{
-  email: string
-  sub: string
-  exp: number
-  iss: string
-  app: string
-  role: string
-  name?: string | null
-  iat?: number
-} | null> {
-  const parts = token.split('.')
-  if (parts.length !== 3) return null
-  const [h, p, s] = parts as [string, string, string]
-  const header = _decodeJson(h) as { alg?: unknown; kid?: unknown } | null
-  if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null
-  const jwks = await _fetchJwks(issuer)
-  if (!jwks) return null
-  const jwk = jwks.keys.find((k) => k.kid === header.kid)
-  if (!jwk) return null
-  let key: CryptoKey
-  try {
-    key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'])
-  } catch {
-    return null
-  }
-  const valid = await crypto.subtle.verify(
-    'RSASSA-PKCS1-v1_5',
-    key,
-    _b64urlDecode(s),
-    new TextEncoder().encode(`${h}.${p}`),
-  )
-  if (!valid) return null
-  const claims = _decodeJson(p) as {
-    email: string
-    sub: string
-    exp: number
-    iss: string
-    app: string
-    role: string
-    name?: string | null
-    iat?: number
-  } | null
-  if (
-    !claims ||
-    typeof claims.email !== 'string' ||
-    typeof claims.sub !== 'string' ||
-    claims.sub.length === 0 ||
-    typeof claims.app !== 'string' ||
-    typeof claims.role !== 'string' ||
-    claims.exp < Math.floor(Date.now() / 1000) ||
-    claims.iss !== issuer
-  ) {
-    return null
-  }
-  return claims
+  return _client.client
 }
 
 /**
- * Verify an Accord JWT and return an AuthPayload compatible with the
- * existing local auth format.
+ * The claims of a verified sign-in, in the shape the rest of the server uses.
  * - sub: Accord's account id, which owns everything the person posts (never exposed)
  * - emailHash: SHA-256 of the email, for claiming rows written before sub was stored (never exposed)
  * - display: the account's name, or the username portion of the email
  */
-export async function verifyAccordToken(token: string): Promise<AuthPayload | null> {
-  const issuer = accordSetting('ACCORD_ISSUER')
-  if (!issuer) return null
-
-  const expectedApp = accordApp()
-  const claims = await _verifyAccordJwt(token, issuer)
-  if (!claims) return null
-
-  if (claims.app !== expectedApp) return null
-
+export function toAuthPayload(claims: AccordClaims, app: string): AuthPayload | null {
+  if (typeof claims.email !== 'string' || !claims.email) return null
   const email = claims.email.toLowerCase().trim()
   const display =
     typeof claims.name === 'string' && claims.name.trim().length > 0 ? claims.name.trim() : email.split('@')[0]
@@ -204,8 +133,22 @@ export async function verifyAccordToken(token: string): Promise<AuthPayload | nu
     emailHash: hashValue(email),
     email,
     display,
-    role: claims.role,
-    app: claims.app,
+    role: typeof claims.role === 'string' ? claims.role : '',
+    app: typeof claims.app === 'string' ? claims.app : app,
     iat: typeof claims.iat === 'number' ? claims.iat : undefined,
+  }
+}
+
+/**
+ * Verify an Accord token sent as a bearer. Null for anything that is not a valid sign-in
+ * token for this app, including a made-up one: a refusal (401), never an exception (500).
+ */
+export async function verifyAccordToken(token: string): Promise<AuthPayload | null> {
+  const client = accordClient()
+  if (!client || !token) return null
+  try {
+    return toAuthPayload(await client.verify(token), client.config.app)
+  } catch {
+    return null
   }
 }

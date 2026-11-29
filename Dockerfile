@@ -1,8 +1,11 @@
 FROM oven/bun:1.4.4 AS base
 WORKDIR /app
 
-# Install deps
+# Install deps. vendor/ holds @nubisco/accord-client's tarball, which CI downloads from the
+# private accord repository before the build (scripts/fetch-accord-client.sh). bun.lock pins
+# it by hash, so a missing or different file fails here.
 COPY package.json bun.lock ./
+COPY vendor ./vendor
 RUN bun install --frozen-lockfile
 
 # Build frontend (VITE_ANALYTICS_URL is baked in at build time)
