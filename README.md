@@ -12,7 +12,7 @@ Running openbridge instances can also fetch the plugin list from the JSON API in
 - **Search and sort** — full-text search, sort by most downloaded / top rated / recently updated
 - **Transparent ranking** — default search ordering blends download adoption, review quality, and recency instead of relying on a binary trust badge
 - **Ratings and reviews** — authenticated users can leave a rating, written review, questions, and answers; others can mark reviews as helpful
-- **Platform SSO** — posting uses Nubisco Platform sign-in and app membership rules; browsing remains public
+- **Nubisco account sign-in**: posting uses Accord sign-in and app membership rules, and browsing remains public
 - **JSON API** — running openbridge instances can query `GET /api/plugins` to get the plugin catalogue with ratings baked in
 - **Automated crawler** — scheduled job crawls the npm registry every 6 hours and upserts plugin data into the database
 
@@ -75,9 +75,10 @@ openbridge-marketplace/
 
 ### Auth
 
-| Method | Path                        | Description                                 |
-| ------ | --------------------------- | ------------------------------------------- |
-| `GET`  | `/api/auth/platform/config` | Returns runtime SSO config for the frontend |
+| Method | Path                      | Description                                                                                                                 |
+| ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/auth/accord/config` | Returns runtime SSO config for the frontend (`/api/auth/platform/config` is a temporary alias)                              |
+| `POST` | `/api/accord/webhook`     | Accord's signed webhook (`X-Nubisco-Signature`), with `ACCORD_WEBHOOK_SECRET`. `/api/platform/webhook` is a temporary alias |
 
 ### Reviews and Q&A (auth required unless noted)
 
@@ -100,7 +101,7 @@ openbridge-marketplace/
 ```bash
 # 1. Copy env file
 cp .env.example .env
-# Edit .env — set DATABASE_URL, PLATFORM_ISSUER, and PLATFORM_APP_ID
+# Edit .env: set DATABASE_URL, ACCORD_ISSUER and ACCORD_APP
 
 # 2. Start PostgreSQL (or use docker compose for just the DB)
 docker compose up db -d
@@ -135,7 +136,7 @@ Only a merge to `master` deploys. There is no manual trigger, and the deploy job
 ```bash
 mkdir -p openbridge-marketplace && cd openbridge-marketplace
 # copy docker-compose.yml and .env.example here
-cp .env.example .env   # fill in DATABASE_URL, PLATFORM_ISSUER, PLATFORM_APP_ID, POSTGRES_PASSWORD
+cp .env.example .env   # fill in DATABASE_URL, ACCORD_ISSUER, ACCORD_APP, POSTGRES_PASSWORD
 docker compose up -d
 ```
 

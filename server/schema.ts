@@ -32,7 +32,7 @@ export const schema = /* sql */ `
   -- writer and no reader: it was FALSE on every row.
   ALTER TABLE plugins DROP COLUMN IF EXISTS verified;
 
-  -- Local OTP auth was replaced by Nubisco Platform SSO; the table only ever
+  -- Local OTP auth was replaced by Accord sign-in; the table only ever
   -- held codes with a 5-minute TTL, so there is nothing to preserve.
   DROP TABLE IF EXISTS otp_codes;
 

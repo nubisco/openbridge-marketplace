@@ -1,10 +1,10 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
 import { serveStatic } from 'hono/bun'
 import { sql, initDb } from './db'
 import { crawl, syncSinglePlugin } from './crawler'
-import { verifyPlatformToken, rateLimit } from './auth'
+import { accordApp, accordSetting, verifyAccordToken, rateLimit } from './auth'
 import { redactQueryCredentials } from './log'
 import { claimLegacyAuthorship, upsertReview } from './authorship'
 import { admitToken, handleAccordDelivery } from './accord'
@@ -47,7 +47,7 @@ async function requireAuth(c: { req: { header: (k: string) => string | undefined
   const auth = c.req.header('Authorization') ?? ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
   if (!token) return null
-  const payload = await verifyPlatformToken(token)
+  const payload = await verifyAccordToken(token)
   if (!payload) return null
   // Refused when Accord removed or deactivated the account and this token is
   // from before that (server/accord.ts).
@@ -56,15 +56,20 @@ async function requireAuth(c: { req: { header: (k: string) => string | undefined
 
 // ── Accord's webhook ──────────────────────────────────────────────────────────
 // Registered in Accord as the marketplace app's webhook URL, signed with the
-// secret in PLATFORM_WEBHOOK_SECRET. Unset, the route answers as if absent.
-app.post('/api/platform/webhook', async (c) => {
-  const secret = process.env.PLATFORM_WEBHOOK_SECRET
+// secret in ACCORD_WEBHOOK_SECRET. Unset, the route answers as if absent.
+// /api/platform/webhook is the address registered before Accord replaced
+// Platform, kept as an alias so deliveries keep arriving until the registration
+// in Accord moves to /api/accord/webhook.
+async function accordWebhook(c: Context) {
+  const secret = accordSetting('ACCORD_WEBHOOK_SECRET')
   if (!secret) return c.json({ error: 'not_found' }, 404)
   // The exact bytes Accord signed, before any parsing.
   const raw = await c.req.text()
   const result = await handleAccordDelivery(sql, secret, raw, c.req.header('X-Nubisco-Signature'))
   return c.json(result.body, result.status)
-})
+}
+app.post('/api/accord/webhook', accordWebhook)
+app.post('/api/platform/webhook', accordWebhook)
 
 // ── Validation helpers ────────────────────────────────────────────────────────
 function isValidVote(v: unknown): v is 1 | -1 {
@@ -76,16 +81,20 @@ function str(v: unknown, max: number): string | null {
   return t.length > 0 && t.length <= max ? t : null
 }
 
-app.get('/api/auth/platform/config', (c) => {
-  const issuer = process.env.PLATFORM_ISSUER?.trim() ?? ''
-  const appId = process.env.PLATFORM_APP_ID?.trim() || 'marketplace'
+// What the browser needs to start a sign-in. /api/auth/platform/config is the
+// old address, kept for one release so a page loaded from the previous build
+// can still sign in.
+function signInConfig(c: Context) {
+  const issuer = accordSetting('ACCORD_ISSUER') ?? ''
 
   return c.json({
     enabled: issuer.length > 0,
     issuer: issuer || null,
-    appId,
+    appId: accordApp(),
   })
-})
+}
+app.get('/api/auth/accord/config', signInConfig)
+app.get('/api/auth/platform/config', signInConfig)
 
 app.get('/api/meta/ranking', (c) => {
   return c.json({

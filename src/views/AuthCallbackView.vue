@@ -2,7 +2,7 @@
   <div class="auth-callback">
     <div class="auth-card">
       <h1 class="auth-title">Signing you in</h1>
-      <p v-if="loading" class="auth-copy">Finalizing your marketplace session through Nubisco Platform.</p>
+      <p v-if="loading" class="auth-copy">Finalizing your marketplace session with your Nubisco account.</p>
       <p v-else class="auth-copy">{{ message }}</p>
       <div class="auth-actions">
         <NbButton v-if="showRetry" variant="primary" @click="retryLogin">Try again</NbButton>
@@ -15,7 +15,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { takePlatformCallbackToken } from '@/auth/platformCallback'
+import { takeAccordCallbackToken } from '@/auth/accordCallback'
+import { clearSignInState, readSignInState } from '@/auth/signInState'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,29 +25,14 @@ const loading = ref(true)
 const showRetry = ref(false)
 const message = ref('')
 
-function readStoredState() {
-  const raw = sessionStorage.getItem('marketplace_platform_state')
-  if (!raw) return null
-
-  try {
-    return JSON.parse(raw) as { nonce: string; returnTo: string }
-  } catch {
-    return null
-  }
-}
-
-function clearStoredState() {
-  sessionStorage.removeItem('marketplace_platform_state')
-}
-
 async function retryLogin() {
-  const stored = readStoredState()
+  const stored = readSignInState()
   if (!stored) {
     goHome()
     return
   }
 
-  const res = await fetch('/api/auth/platform/config')
+  const res = await fetch('/api/auth/accord/config')
   const config = (await res.json()) as { enabled: boolean; issuer: string | null; appId: string }
   if (!config.enabled || !config.issuer) {
     message.value = 'Marketplace SSO is not configured.'
@@ -59,8 +45,8 @@ async function retryLogin() {
   ssoUrl.searchParams.set('app_id', config.appId)
   ssoUrl.searchParams.set('redirect_uri', callbackUrl.toString())
   ssoUrl.searchParams.set('state', stored.nonce)
-  // Force the platform to prompt for credentials so we never inherit
-  // a stale platform session belonging to a different identity.
+  // Force Accord to prompt for credentials so we never inherit a stale
+  // Accord session belonging to a different identity.
   ssoUrl.searchParams.set('prompt', 'login')
   window.location.assign(ssoUrl.toString())
 }
@@ -70,18 +56,18 @@ function goHome() {
 }
 
 onMounted(async () => {
-  const stored = readStoredState()
+  const stored = readSignInState()
   // The token never reaches route.query: it is taken off the URL at module load
-  // (see @/auth/platformCallback) so it cannot leak into history, the Referer
+  // (see @/auth/accordCallback) so it cannot leak into history, the Referer
   // header, access logs or analytics.
-  const token = takePlatformCallbackToken()
+  const token = takeAccordCallbackToken()
   const state = typeof route.query.state === 'string' ? route.query.state : ''
   const error = typeof route.query.error === 'string' ? route.query.error : ''
 
   if (!stored || !state || stored.nonce !== state) {
     loading.value = false
     message.value = 'The marketplace sign-in request is no longer valid. Start again from the plugin page.'
-    clearStoredState()
+    clearSignInState()
     return
   }
 
@@ -97,14 +83,14 @@ onMounted(async () => {
 
   if (!token) {
     loading.value = false
-    message.value = 'Platform did not return a marketplace access token.'
-    clearStoredState()
+    message.value = 'Sign-in did not return a marketplace access token.'
+    clearSignInState()
     return
   }
 
   sessionStorage.setItem('marketplace_token', token)
   const destination = stored.returnTo || '/'
-  clearStoredState()
+  clearSignInState()
   await router.replace(destination)
 })
 </script>

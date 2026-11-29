@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { capturePlatformCallbackToken, stripCredentialParams, takePlatformCallbackToken } from './platformCallback'
+import { captureAccordCallbackToken, stripCredentialParams, takeAccordCallbackToken } from './accordCallback'
 
 const JWT = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyXzEifQ.c2lnbmF0dXJl'
 const ORIGIN = 'https://marketplace.openbridge.nubisco.io'
 
 /**
- * Minimal window stand-in: just the pieces platformCallback touches, so the
+ * Minimal window stand-in: just the pieces accordCallback touches, so the
  * test runs in the default node environment without pulling in a DOM.
  */
 function fakeWindow(href: string) {
@@ -30,7 +30,7 @@ function withWindow(href: string) {
 
 afterEach(() => {
   delete (globalThis as unknown as { window?: unknown }).window
-  takePlatformCallbackToken()
+  takeAccordCallbackToken()
 })
 
 describe('stripCredentialParams', () => {
@@ -53,24 +53,24 @@ describe('stripCredentialParams', () => {
   })
 })
 
-describe('capturePlatformCallbackToken', () => {
+describe('captureAccordCallbackToken', () => {
   it('erases the token from the address bar and hands it over in memory', () => {
     const win = withWindow(`${ORIGIN}/auth/callback?token=${JWT}&state=abc-123`)
 
-    capturePlatformCallbackToken()
+    captureAccordCallbackToken()
 
     // The address bar, which is what reaches history, the Referer header and
     // any analytics read of location.href, no longer carries the token.
     expect(win.location.href).toBe(`${ORIGIN}/auth/callback?state=abc-123`)
     expect(win.location.href).not.toContain(JWT)
-    expect(takePlatformCallbackToken()).toBe(JWT)
+    expect(takeAccordCallbackToken()).toBe(JWT)
   })
 
   it('replaces the current history entry rather than pushing a new one', () => {
     const win = withWindow(`${ORIGIN}/auth/callback?token=${JWT}&state=abc-123`)
     const before = win.history.state
 
-    capturePlatformCallbackToken()
+    captureAccordCallbackToken()
 
     expect(win.history.state).toEqual(before)
   })
@@ -78,19 +78,19 @@ describe('capturePlatformCallbackToken', () => {
   it('hands the token over only once', () => {
     withWindow(`${ORIGIN}/auth/callback?token=${JWT}&state=abc-123`)
 
-    capturePlatformCallbackToken()
+    captureAccordCallbackToken()
 
-    expect(takePlatformCallbackToken()).toBe(JWT)
-    expect(takePlatformCallbackToken()).toBe('')
+    expect(takeAccordCallbackToken()).toBe(JWT)
+    expect(takeAccordCallbackToken()).toBe('')
   })
 
   it('does not touch the URL when there is no token', () => {
     const win = withWindow(`${ORIGIN}/auth/callback?error=domain_not_allowed&state=abc-123`)
 
-    capturePlatformCallbackToken()
+    captureAccordCallbackToken()
 
     expect(win.location.href).toBe(`${ORIGIN}/auth/callback?error=domain_not_allowed&state=abc-123`)
-    expect(takePlatformCallbackToken()).toBe('')
+    expect(takeAccordCallbackToken()).toBe('')
   })
 })
 

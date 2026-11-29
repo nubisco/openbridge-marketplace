@@ -1,7 +1,7 @@
 // Log redaction for request lines.
 //
 // Hono's logger() prints the request path including the query string. The
-// platform SSO redirect lands the browser on /auth/callback?token=<RS256 JWT>,
+// Accord sign-in redirect lands the browser on /auth/callback?token=<RS256 JWT>,
 // so logging that line verbatim writes a live credential into stdout and from
 // there into the container logs. Redact credential-bearing query parameters
 // before anything is written.
