@@ -4,10 +4,11 @@ import { logger } from 'hono/logger'
 import { serveStatic } from 'hono/bun'
 import { sql, initDb } from './db'
 import { crawl, syncSinglePlugin } from './crawler'
-import { accordApp, accordSetting, verifyAccordToken, rateLimit } from './auth'
+import { accordApp, accordClient, accordSetting, verifyAccordToken, rateLimit } from './auth'
 import { redactQueryCredentials } from './log'
 import { claimLegacyAuthorship, upsertReview } from './authorship'
 import { admitToken, handleAccordDelivery } from './accord'
+import { registerSignInRoutes } from './signIn'
 import type {
   PluginListResponse,
   PluginDetailResponse,
@@ -95,6 +96,13 @@ function signInConfig(c: Context) {
 }
 app.get('/api/auth/accord/config', signInConfig)
 app.get('/api/auth/platform/config', signInConfig)
+
+// Signing in through Accord's library: the start, and the callback the page posts to. See
+// server/signIn.ts.
+registerSignInRoutes(app, {
+  client: () => accordClient(),
+  admit: (sub, iat) => admitToken(sql, sub, iat),
+})
 
 app.get('/api/meta/ranking', (c) => {
   return c.json({

@@ -397,7 +397,6 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import type { Plugin, Review, ReviewReply, Question, QuestionAnswer } from '../../shared/types'
 import { trackEvent } from '@/composables/useAnalytics'
-import { writeSignInState } from '@/auth/signInState'
 
 const route = useRoute()
 const router = useRouter()
@@ -572,22 +571,13 @@ async function startSignIn(action?: 'review' | 'question') {
       throw new Error('Marketplace sign-in is not configured yet.')
     }
 
-    const callbackUrl = new URL('/auth/callback', window.location.origin)
-    const nonce = crypto.randomUUID()
     const returnTo = action
       ? `${route.fullPath}${route.fullPath.includes('?') ? '&' : '?'}postAuthAction=${action}`
       : route.fullPath
 
-    writeSignInState({ nonce, returnTo })
-
-    const ssoUrl = new URL('/api/auth/sso', config.issuer)
-    ssoUrl.searchParams.set('app_id', config.appId)
-    ssoUrl.searchParams.set('redirect_uri', callbackUrl.toString())
-    ssoUrl.searchParams.set('state', nonce)
-    // Force Accord to prompt for credentials so we never inherit a stale
-    // Accord session belonging to a different identity.
-    ssoUrl.searchParams.set('prompt', 'login')
-    window.location.assign(ssoUrl.toString())
+    // The server builds Accord's address with the sign-in library and keeps the
+    // transaction in an httpOnly cookie (server/signIn.ts).
+    window.location.assign(`/api/auth/accord/start?returnTo=${encodeURIComponent(returnTo)}`)
   } catch (error: unknown) {
     signInError.value = error instanceof Error ? error.message : String(error)
   }

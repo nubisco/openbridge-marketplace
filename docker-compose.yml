@@ -33,6 +33,11 @@ services:
       ACCORD_ISSUER: ${ACCORD_ISSUER:-${PLATFORM_ISSUER:-}}
       # The app's slug in Accord, which every token must name.
       ACCORD_APP: ${ACCORD_APP:-${PLATFORM_APP_ID:-marketplace}}
+      # Optional: where the browser signs in. Defaults to the issuer.
+      ACCORD_AUTH_ORIGIN: ${ACCORD_AUTH_ORIGIN:-}
+      # Optional: the sign-in callback registered on the app in Accord. Defaults to
+      # https://marketplace.openbridge.nubisco.io/auth/callback.
+      ACCORD_REDIRECT_URI: ${ACCORD_REDIRECT_URI:-}
       # Signs Accord's webhook deliveries. Register
       # https://marketplace.openbridge.nubisco.io/api/accord/webhook with this secret on the
       # openbridge-marketplace app in Accord (the old /api/platform/webhook still answers). A

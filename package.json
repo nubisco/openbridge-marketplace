@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "quality:check": "bun run test && bun run lint && bun run format:check && bun run typecheck",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "accord:fetch": "sh scripts/fetch-accord-client.sh"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged && bun run quality:check",
@@ -66,6 +67,7 @@
     ]
   },
   "dependencies": {
+    "@nubisco/accord-client": "file:./vendor/nubisco-accord-client-0.1.3.tgz",
     "@nubisco/ui": "^5.27.3",
     "dompurify": "^3.4.17",
     "hono": "^4.13.13",
@@ -97,8 +99,8 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.57.2",
     "vite": "^8.1.6",
+    "vitest": "^4.1.1",
     "vue-eslint-parser": "^10.4.0",
-    "vue-tsc": "^3.2.6",
-    "vitest": "^4.1.1"
+    "vue-tsc": "^3.2.6"
   }
 }

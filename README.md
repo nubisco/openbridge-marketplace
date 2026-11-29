@@ -106,7 +106,10 @@ cp .env.example .env
 # 2. Start PostgreSQL (or use docker compose for just the DB)
 docker compose up db -d
 
-# 3. Install dependencies
+# 3. Install dependencies. Sign-in uses @nubisco/accord-client, which comes from a release
+#    of the private nubisco/accord repository, so fetch it first (needs `gh auth login`
+#    with read access to that repository)
+bun run accord:fetch
 bun install
 
 # 4. Run the crawler to populate the database

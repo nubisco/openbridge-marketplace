@@ -17,6 +17,14 @@ jobs:
         with:
           bun-version: latest
 
+      # @nubisco/accord-client comes from a release of the private accord repository
+      # (scripts/fetch-accord-client.sh). Only this step sees the token. A pull request from a
+      # fork gets no secrets, so its CI stops here.
+      - name: Fetch the Accord sign-in library
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: sh scripts/fetch-accord-client.sh
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
