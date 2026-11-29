@@ -1,3 +1,10 @@
+# [1.16.0](https://github.com/nubisco/openbridge-marketplace/compare/v1.15.4...v1.16.0) (2026-11-29)
+
+
+### Features
+
+* **auth:** sign in through Accord's shared library ([#23](https://github.com/nubisco/openbridge-marketplace/issues/23)) ([687b242](https://github.com/nubisco/openbridge-marketplace/commit/687b242256b63328c344165a93383a12c4ecb01a))
+
 ## [1.15.4](https://github.com/nubisco/openbridge-marketplace/compare/v1.15.3...v1.15.4) (2026-11-29)
 
 
