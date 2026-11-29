@@ -1,3 +1,10 @@
+## [1.15.3](https://github.com/nubisco/openbridge-marketplace/compare/v1.15.2...v1.15.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **auth:** name Accord, not Platform, in settings, routes and copy ([#21](https://github.com/nubisco/openbridge-marketplace/issues/21)) ([3d19245](https://github.com/nubisco/openbridge-marketplace/commit/3d1924580c137111419c6779737ca3777c172bda))
+
 ## [1.15.2](https://github.com/nubisco/openbridge-marketplace/compare/v1.15.1...v1.15.2) (2026-11-28)
 
 
