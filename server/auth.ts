@@ -87,6 +87,19 @@ function _b64urlDecode(s: string): ArrayBuffer {
   return Uint8Array.from(atob(b64 + '='.repeat(pad)), (c) => c.charCodeAt(0)).buffer as ArrayBuffer
 }
 
+/**
+ * A JWT segment as JSON, or null when it is not base64url or not JSON. A token
+ * someone made up must be a refusal (401), never an exception (500).
+ */
+function _decodeJson(segment: string): unknown {
+  try {
+    const value: unknown = JSON.parse(new TextDecoder().decode(new Uint8Array(_b64urlDecode(segment))))
+    return value && typeof value === 'object' ? value : null
+  } catch {
+    return null
+  }
+}
+
 let _jwksCache: { keys: Array<JsonWebKey & { kid: string }> } | null = null
 let _jwksCacheAt = 0
 const _JWKS_TTL_MS = 5 * 60 * 1000
@@ -121,11 +134,8 @@ async function _verifyAccordJwt(
   const parts = token.split('.')
   if (parts.length !== 3) return null
   const [h, p, s] = parts as [string, string, string]
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(_b64urlDecode(h)))) as {
-    alg: string
-    kid?: string
-  }
-  if (header.alg !== 'RS256' || !header.kid) return null
+  const header = _decodeJson(h) as { alg?: unknown; kid?: unknown } | null
+  if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null
   const jwks = await _fetchJwks(issuer)
   if (!jwks) return null
   const jwk = jwks.keys.find((k) => k.kid === header.kid)
@@ -143,7 +153,7 @@ async function _verifyAccordJwt(
     new TextEncoder().encode(`${h}.${p}`),
   )
   if (!valid) return null
-  const claims = JSON.parse(new TextDecoder().decode(new Uint8Array(_b64urlDecode(p)))) as {
+  const claims = _decodeJson(p) as {
     email: string
     sub: string
     exp: number
@@ -152,8 +162,9 @@ async function _verifyAccordJwt(
     role: string
     name?: string | null
     iat?: number
-  }
+  } | null
   if (
+    !claims ||
     typeof claims.email !== 'string' ||
     typeof claims.sub !== 'string' ||
     claims.sub.length === 0 ||

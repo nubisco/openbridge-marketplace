@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { accordApp, accordSetting } from './auth'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { accordApp, accordSetting, verifyAccordToken } from './auth'
 
 describe('accordSetting', () => {
   it('reads the ACCORD_ name', () => {
@@ -34,5 +34,23 @@ describe('accordSetting', () => {
 describe('accordApp', () => {
   it('keeps the previous default when nothing is configured', () => {
     expect(accordApp({})).toBe('marketplace')
+  })
+})
+
+describe('verifyAccordToken', () => {
+  const saved = process.env.ACCORD_ISSUER
+  beforeEach(() => {
+    // An issuer nothing answers on: a malformed token must be refused before any fetch.
+    process.env.ACCORD_ISSUER = 'http://127.0.0.1:9'
+  })
+  afterEach(() => {
+    if (saved === undefined) delete process.env.ACCORD_ISSUER
+    else process.env.ACCORD_ISSUER = saved
+  })
+
+  it('refuses a made-up token instead of throwing', async () => {
+    for (const token of ['not.a.token', 'a.b.c', '!!!.???.***', 'bnVsbA.bnVsbA.x', 'onlyonepart', '']) {
+      await expect(verifyAccordToken(token)).resolves.toBeNull()
+    }
   })
 })
