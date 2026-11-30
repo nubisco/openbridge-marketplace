@@ -9,13 +9,10 @@ This repository is public so the community can inspect the marketplace logic and
 ```bash
 git clone https://github.com/nubisco/openbridge-marketplace.git
 cd openbridge-marketplace
-bun run accord:fetch
 bun install
 ```
 
-Sign-in uses `@nubisco/accord-client`, which lives in a private Nubisco repository.
-`bun run accord:fetch` downloads it into `vendor/` with the GitHub CLI and needs read access
-to that repository. Without it, `bun install` stops at that package.
+Sign-in uses `@nubisco/accord-client`, Nubisco's sign-in library, which is public on npm.
 
 ## Development Commands
 

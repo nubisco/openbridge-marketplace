@@ -58,14 +58,6 @@ jobs:
         id: pkg
         run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
 
-      # @nubisco/accord-client comes from a release of the private accord repository
-      # (scripts/fetch-accord-client.sh). Only this step sees the token. A pull request from a
-      # fork gets no secrets, so its CI stops here.
-      - name: Fetch the Accord sign-in library
-        env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: sh scripts/fetch-accord-client.sh
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
