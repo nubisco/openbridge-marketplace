@@ -5,7 +5,7 @@
     "": {
       "name": "openbridge-marketplace",
       "dependencies": {
-        "@nubisco/accord-client": "0.2.0",
+        "@nubisco/accord-client": "0.4.0",
         "@nubisco/ui": "^5.27.3",
         "dompurify": "^3.4.17",
         "hono": "^4.13.13",
@@ -128,7 +128,7 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@nubisco/accord-client": ["@nubisco/accord-client@0.2.0", "", {}, "sha512-3ZDaCgrnXMZrVgStPkkwnSO/s4hKaxk6n7OeIA47/1bCJpGAbtYHdwAZ7mBQStY9TYVj7qQ5ykx0PqFxQoovSA=="],
+    "@nubisco/accord-client": ["@nubisco/accord-client@0.4.0", "", {}, "sha512-Z0tH7N0MGLbXPNnVs218ryFAnJFTcksQYhohTZX2Vhz15cF3/IYkwSnI+o76waKXL4HjZMs7SSUTC5pvfx2/sg=="],
 
     "@nubisco/ui": ["@nubisco/ui@5.27.3", "", { "peerDependencies": { "pixi.js": "^8.0.0", "vue": "^3.5.30", "vue-i18n": "^11.3.0" } }, "sha512-XbeYbLoyVaPvFO/+D3OIcU2RSNve0ot18NrJ13MWf8D4aIr+hSqaUS3Biauzsgntr+rWJJ0e+Trhrm4TJITKpw=="],
 

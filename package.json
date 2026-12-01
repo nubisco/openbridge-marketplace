@@ -66,7 +66,7 @@
     ]
   },
   "dependencies": {
-    "@nubisco/accord-client": "0.2.0",
+    "@nubisco/accord-client": "0.4.0",
     "@nubisco/ui": "^5.27.3",
     "dompurify": "^3.4.17",
     "hono": "^4.13.13",
